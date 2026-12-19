@@ -68,6 +68,40 @@ detect_platform() {
     esac
 }
 
+# ── Check CPU ISA level (Linux x86_64 only) ──────────────────────────────────
+
+check_cpu_isa() {
+    # The Linux x86_64 binary requires x86-64-v3 (AVX2-class: Intel Haswell
+    # 2013 / AMD Excavator 2015 or newer). glibc's own loader already enforces
+    # this at runtime with a bare "CPU ISA level is lower than required" and no
+    # further explanation — so check it ourselves, before downloading anything,
+    # with an actionable message. Never blocks on what we can't read: aarch64,
+    # macOS and Windows are untouched, and an unreadable/missing cpuinfo (or
+    # STEROID_SKIP_CPU_CHECK=1) just skips the check rather than failing it.
+    [ "$OS" = "Linux" ] && [ "$ARCH" = "x86_64" ] || return 0
+    [ "${STEROID_SKIP_CPU_CHECK:-0}" = "1" ] && return 0
+
+    _cpuinfo="${CPUINFO_FILE:-/proc/cpuinfo}"
+    [ -r "$_cpuinfo" ] || return 0
+
+    _flags=" $(grep -m1 '^flags' "$_cpuinfo" | cut -d: -f2) "
+    _missing=""
+    for _feat in avx2 bmi1 bmi2 fma f16c movbe; do
+        case "$_flags" in
+            *" $_feat "*) ;;
+            *) _missing="$_missing $_feat" ;;
+        esac
+    done
+    # LZCNT shows as its own flag on Intel, bundled into "abm" on AMD.
+    case "$_flags" in
+        *" lzcnt "*|*" abm "*) ;;
+        *) _missing="$_missing lzcnt" ;;
+    esac
+
+    [ -z "$_missing" ] && return 0
+    die "This CPU is missing:$_missing — Steroid's Linux x86_64 build needs an AVX2-class CPU (roughly Intel Haswell 2013 or AMD Excavator 2015 or newer). It will not run under Rosetta, default QEMU emulation, or on cloud VMs that hide AVX2 from the guest. Override with STEROID_SKIP_CPU_CHECK=1 if you're sure this CPU actually supports it."
+}
+
 # ── Check internet ────────────────────────────────────────────────────────────
 
 check_connectivity() {
@@ -372,6 +406,7 @@ main() {
     need curl
     detect_platform
     ok "$OS $ARCH detected"
+    check_cpu_isa
     check_connectivity
 
     printf '\n'
