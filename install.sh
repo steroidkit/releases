@@ -311,7 +311,7 @@ configure_path() {
     PATH_LINE="export PATH=\"\$HOME/.local/bin:\$PATH\""
     CONFIGURED=0
 
-    case "$SHELL" in
+    case "${SHELL:-}" in
         */zsh)
             PROFILE="$HOME/.zshrc"
             ;;
@@ -326,7 +326,7 @@ configure_path() {
             ;;
     esac
 
-    if echo "$PATH" | grep -q "$WRAPPER_DIR"; then
+    if echo "${PATH:-}" | grep -q "$WRAPPER_DIR"; then
         ok "~/.local/bin already in PATH"
         return
     fi
@@ -368,6 +368,7 @@ main() {
     printf   '  \033[1m└─────────────────────────────────────────────────┘\033[0m\n\n'
 
     log "Checking system requirements..."
+    [ -n "${HOME:-}" ] || die "\$HOME is not set — can't determine where to install Steroid."
     need curl
     detect_platform
     ok "$OS $ARCH detected"
@@ -436,7 +437,7 @@ main() {
     printf '  steroid update --auto off  (or Settings → Updates in the steroid app)\n'
 
     printf '\n'
-    if echo "$PATH" | grep -q "$WRAPPER_DIR"; then
+    if echo "${PATH:-}" | grep -q "$WRAPPER_DIR"; then
         printf '  (To use the Steroid CLI directly, just enter  steroid  — no restart needed.)\n\n'
     else
         printf '  (To use the Steroid CLI directly, restart your terminal, then enter  steroid)\n\n'
